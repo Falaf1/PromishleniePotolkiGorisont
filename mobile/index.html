@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Промышленные потолки «Горизонт» — телефон</title>
+<style>
+  body { font-family: Segoe UI, Arial, sans-serif; margin: 10px; max-width: 480px; }
+  h1 { font-size: 18px; margin: 6px 0 12px; }
+  .row { margin-bottom: 8px; }
+  label { display: block; font-size: 13px; margin-bottom: 2px; }
+  input, select { width: 100%; padding: 6px; font-size: 14px; box-sizing: border-box; }
+  .buttons { margin: 10px 0; }
+  button { padding: 8px 14px; font-size: 14px; margin-right: 6px; }
+  #result { font-weight: bold; margin: 8px 0; }
+  #history { border: 1px solid #999; padding: 6px; min-height: 120px; font-size: 13px; white-space: pre-wrap; }
+  .ver { color: #555; font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>Промышленные потолки «Горизонт»</h1>
+
+  <div class="row">
+    <label>Объект</label>
+    <input id="obj" type="text">
+  </div>
+  <div class="row">
+    <label>Площадь, м²</label>
+    <input id="area" type="text" inputmode="numeric">
+  </div>
+  <div class="row">
+    <label>Система</label>
+    <select id="system">
+      <option value="">— выберите —</option>
+      <option>грильято</option>
+      <option>кассета</option>
+      <option>реечный</option>
+      <option>акустический</option>
+    </select>
+  </div>
+  <div class="row">
+    <label>Монтаж</label>
+    <select id="mount">
+      <option value="">— выберите —</option>
+      <option>да</option>
+      <option>нет</option>
+      <option>потом</option>
+    </select>
+  </div>
+  <div class="row">
+    <label>Сотрудник</label>
+    <input id="employee" type="text">
+  </div>
+
+  <div class="buttons">
+    <button id="btnCalc">Рассчитать</button>
+    <button id="btnClear">Очистить</button>
+  </div>
+
+  <div id="result"></div>
+  <div id="history"></div>
+
+  <div class="ver">Версия: v0.2.0_dev</div>
+
+<script>
+  var prices = {
+    "грильято": 900,
+    "кассета": 1100,
+    "реечный": 750,
+    "акустический": 1400
+  };
+  var mountPrice = 400;
+  var historyLines = [];
+
+  function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+  function nowHM() {
+    var d = new Date();
+    return pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+
+  document.getElementById("btnCalc").onclick = function () {
+    var obj = document.getElementById("obj").value.trim();
+    var areaText = document.getElementById("area").value.trim();
+    var system = document.getElementById("system").value;
+    var mount = document.getElementById("mount").value;
+    var employee = document.getElementById("employee").value.trim();
+    var area = parseInt(areaText, 10);
+
+    var ok = obj.length > 0 && !isNaN(area) && area > 0
+          && prices.hasOwnProperty(system)
+          && (mount === "да" || mount === "нет");
+
+    if (!ok) {
+      document.getElementById("result").textContent = "Ввод не принят";
+      return;
+    }
+
+    var total = area * prices[system];
+    if (mount === "да") total += area * mountPrice;
+
+    var resultText = "Карточка объекта: " + total;
+    document.getElementById("result").textContent = resultText;
+
+    var parts = [nowHM()];
+    if (employee.length > 0) parts.push(employee);
+    parts.push(obj);
+    parts.push(String(area));
+    parts.push(system);
+    parts.push(mount);
+
+    var line = parts.join(", ") + " — " + resultText;
+    historyLines.push(line);
+
+    var hist = document.getElementById("history");
+    hist.textContent = historyLines.join("\n");
+    hist.scrollTop = hist.scrollHeight;
+  };
+
+  document.getElementById("btnClear").onclick = function () {
+    historyLines = [];
+    document.getElementById("history").textContent = "";
+    document.getElementById("result").textContent = "История пуста";
+  };
+</script>
+</body>
+</html>

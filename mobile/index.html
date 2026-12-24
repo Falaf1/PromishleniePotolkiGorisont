@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Промышленные потолки «Горизонт» — телефон</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
   body { font-family: Segoe UI, Arial, sans-serif; margin: 10px; max-width: 480px; }
   h1 { font-size: 18px; margin: 6px 0 12px; }
@@ -13,8 +14,10 @@
   .buttons { margin: 10px 0; }
   button { padding: 8px 14px; font-size: 14px; margin-right: 6px; }
   #result { font-weight: bold; margin: 8px 0; }
-  #history { border: 1px solid #999; padding: 6px; min-height: 120px; font-size: 13px; white-space: pre-wrap; }
+  #history { border: 1px solid #999; padding: 6px; min-height: 100px; font-size: 13px; white-space: pre-wrap; }
   #journal { border: 1px solid #999; padding: 6px; min-height: 80px; font-size: 12px; white-space: pre-wrap; margin-top: 6px; }
+  #qrReader { width: 100%; margin-top: 8px; }
+  #wait { font-weight: bold; color: #b00; margin: 6px 0; }
   .ver { color: #555; font-size: 12px; margin-top: 8px; }
   .caption { font-size: 12px; color: #333; margin-top: 8px; }
 </style>
@@ -22,157 +25,159 @@
 <body>
   <h1>Промышленные потолки «Горизонт»</h1>
 
-  <div class="row">
-    <label>Объект</label>
-    <input id="obj" type="text">
-  </div>
-  <div class="row">
-    <label>Площадь, м²</label>
-    <input id="area" type="text" inputmode="numeric">
-  </div>
-  <div class="row">
-    <label>Система</label>
+  <div class="row"><label>Объект</label><input id="obj" type="text"></div>
+  <div class="row"><label>Площадь, м²</label><input id="area" type="text" inputmode="numeric"></div>
+  <div class="row"><label>Система</label>
     <select id="system">
       <option value="">— выберите —</option>
-      <option>грильято</option>
-      <option>кассета</option>
-      <option>реечный</option>
-      <option>акустический</option>
+      <option>грильято</option><option>кассета</option><option>реечный</option><option>акустический</option>
     </select>
   </div>
-  <div class="row">
-    <label>Монтаж</label>
+  <div class="row"><label>Монтаж</label>
     <select id="mount">
       <option value="">— выберите —</option>
-      <option>да</option>
-      <option>нет</option>
-      <option>потом</option>
+      <option>да</option><option>нет</option><option>потом</option>
     </select>
   </div>
-  <div class="row">
-    <label>Сотрудник</label>
-    <input id="employee" type="text">
-  </div>
+  <div class="row"><label>Сотрудник</label><input id="employee" type="text"></div>
 
   <div class="buttons">
     <button id="btnCalc">Рассчитать</button>
     <button id="btnClear">Очистить</button>
+    <button id="btnReceive">Принять с компьютера</button>
   </div>
 
+  <div id="wait"></div>
   <div id="result"></div>
+  <div id="qrReader"></div>
   <div id="history"></div>
-
   <div class="caption">Журнал:</div>
   <div id="journal"></div>
-
-  <div class="ver">Версия: v0.2.1_dev</div>
+  <div class="ver">Версия: v0.2.3_dev</div>
 
 <script>
-  var prices = {
-    "грильято": 900,
-    "кассета": 1100,
-    "реечный": 750,
-    "акустический": 1400
-  };
+  var prices = { "грильято":900, "кассета":1100, "реечный":750, "акустический":1400 };
   var mountPrice = 400;
-
   var HISTORY_KEY = "potolki_history";
   var JOURNAL_KEY = "potolki_journal";
 
-  function pad2(n) { return n < 10 ? "0" + n : "" + n; }
-  function nowHM() {
-    var d = new Date();
-    return pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-  }
-
-  function loadLines(key) {
-    try {
-      var raw = localStorage.getItem(key);
-      if (!raw) return [];
-      var arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr : [];
-    } catch (e) { return []; }
-  }
-
-  function saveLines(key, arr) {
-    try { localStorage.setItem(key, JSON.stringify(arr)); } catch (e) {}
-  }
+  function pad2(n){ return n<10?"0"+n:""+n; }
+  function nowHM(){ var d=new Date(); return pad2(d.getHours())+":"+pad2(d.getMinutes()); }
+  function loadLines(k){ try{ var r=localStorage.getItem(k); if(!r) return []; var a=JSON.parse(r); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+  function saveLines(k,a){ try{ localStorage.setItem(k, JSON.stringify(a)); }catch(e){} }
 
   var historyLines = loadLines(HISTORY_KEY);
   var journalLines = loadLines(JOURNAL_KEY);
 
-  function renderHistory() {
-    var hist = document.getElementById("history");
-    hist.textContent = historyLines.join("\n");
-    hist.scrollTop = hist.scrollHeight;
-  }
+  function renderHistory(){ var h=document.getElementById("history"); h.textContent=historyLines.join("\n"); h.scrollTop=h.scrollHeight; }
+  function renderJournal(){ var j=document.getElementById("journal"); j.textContent=journalLines.join("\n"); j.scrollTop=j.scrollHeight; }
+  renderHistory(); renderJournal();
 
-  function renderJournal() {
-    var j = document.getElementById("journal");
-    j.textContent = journalLines.join("\n");
-    j.scrollTop = j.scrollHeight;
-  }
-
-  // при открытии: показать сохранённую историю и журнал
-  renderHistory();
-  renderJournal();
-
-  document.getElementById("btnCalc").onclick = function () {
-    var obj = document.getElementById("obj").value.trim();
-    var areaText = document.getElementById("area").value.trim();
-    var system = document.getElementById("system").value;
-    var mount = document.getElementById("mount").value;
-    var employee = document.getElementById("employee").value.trim();
-    var area = parseInt(areaText, 10);
-    var time = nowHM();
-
-    var ok = obj.length > 0 && !isNaN(area) && area > 0
-          && prices.hasOwnProperty(system)
-          && (mount === "да" || mount === "нет");
-
-    if (!ok) {
-      document.getElementById("result").textContent = "Ввод не принят";
-      journalLines.push("[ERROR] " + time + ", Ввод не принят: монтаж «" + mount + "»");
-      saveLines(JOURNAL_KEY, journalLines);
-      renderJournal();
-      return;
+  document.getElementById("btnCalc").onclick = function(){
+    var obj=document.getElementById("obj").value.trim();
+    var areaText=document.getElementById("area").value.trim();
+    var system=document.getElementById("system").value;
+    var mount=document.getElementById("mount").value;
+    var employee=document.getElementById("employee").value.trim();
+    var area=parseInt(areaText,10);
+    var time=nowHM();
+    var ok = obj.length>0 && !isNaN(area) && area>0 && prices.hasOwnProperty(system) && (mount==="да"||mount==="нет");
+    if(!ok){
+      document.getElementById("result").textContent="Ввод не принят";
+      journalLines.push("[ERROR] "+time+", Ввод не принят: монтаж «"+mount+"»");
+      saveLines(JOURNAL_KEY, journalLines); renderJournal(); return;
     }
-
-    var total = area * prices[system];
-    if (mount === "да") total += area * mountPrice;
-
-    var resultText = "Карточка объекта: " + total;
-    document.getElementById("result").textContent = resultText;
-
-    var parts = [time];
-    if (employee.length > 0) parts.push(employee);
-    parts.push(obj);
-    parts.push(String(area));
-    parts.push(system);
-    parts.push(mount);
-
-    var line = parts.join(", ") + " — " + resultText;
-    historyLines.push(line);
-    saveLines(HISTORY_KEY, historyLines);
-    renderHistory();
-
-    journalLines.push("[INFO] " + line);
-    saveLines(JOURNAL_KEY, journalLines);
-    renderJournal();
+    var total=area*prices[system]; if(mount==="да") total+=area*mountPrice;
+    var resultText="Карточка объекта: "+total;
+    document.getElementById("result").textContent=resultText;
+    var parts=[time]; if(employee.length>0) parts.push(employee);
+    parts.push(obj); parts.push(String(area)); parts.push(system); parts.push(mount);
+    var line=parts.join(", ")+" — "+resultText;
+    historyLines.push(line); saveLines(HISTORY_KEY, historyLines); renderHistory();
+    journalLines.push("[INFO] "+line); saveLines(JOURNAL_KEY, journalLines); renderJournal();
   };
 
-  document.getElementById("btnClear").onclick = function () {
-    historyLines = [];
-    saveLines(HISTORY_KEY, historyLines);
-    renderHistory();
+  document.getElementById("btnClear").onclick = function(){
+    historyLines=[]; saveLines(HISTORY_KEY, historyLines); renderHistory();
+    document.getElementById("result").textContent="История пуста";
+    var time=nowHM();
+    journalLines.push("[INFO] "+time+", История очищена");
+    saveLines(JOURNAL_KEY, journalLines); renderJournal();
+  };
 
-    document.getElementById("result").textContent = "История пуста";
+  // ---------- Приём с компьютера ----------
+  var receivedTotal = null;
+  var receivedPieces = {};
+  var scanner = null;
 
-    // журнал НЕ стираем — только дописываем [INFO] про очистку
-    var time = nowHM();
-    journalLines.push("[INFO] " + time + ", История очищена");
-    saveLines(JOURNAL_KEY, journalLines);
-    renderJournal();
+  function updateWait(){
+    var waitEl = document.getElementById("wait");
+    if (receivedTotal === null) { waitEl.textContent = ""; return; }
+    for (var i=1; i<=receivedTotal; i++){
+      if (!receivedPieces.hasOwnProperty(i)){
+        waitEl.textContent = "Ждём кусок " + i;
+        return;
+      }
+    }
+    waitEl.textContent = "";
+  }
+
+  function applyReceived(){
+    if (receivedTotal === null) return;
+    for (var i=1; i<=receivedTotal; i++){
+      if (!receivedPieces.hasOwnProperty(i)) return;
+    }
+    var newHist = [], newJour = [];
+    for (var i=1; i<=receivedTotal; i++){
+      var p = receivedPieces[i];
+      if (p.indexOf("H:") === 0) newHist.push(p.substring(2));
+      else if (p.indexOf("J:") === 0) newJour.push(p.substring(2));
+    }
+    historyLines = newHist; saveLines(HISTORY_KEY, historyLines); renderHistory();
+    journalLines = newJour; saveLines(JOURNAL_KEY, journalLines); renderJournal();
+    document.getElementById("wait").textContent = "Приём завершён";
+  }
+
+  function handleQr(text){
+    if (text.indexOf("START;") === 0){
+      var n = parseInt(text.split(";")[1], 10);
+      if (!isNaN(n) && n > 0){
+        receivedTotal = n;
+        receivedPieces = {};
+        updateWait();
+      }
+    } else if (text.indexOf("PIECE;") === 0){
+      var parts = text.split(";");
+      if (parts.length >= 4){
+        var num = parseInt(parts[1], 10);
+        var total = parseInt(parts[2], 10);
+        var payload = parts.slice(3).join(";");
+        if (!isNaN(num) && num >= 1){
+          if (receivedTotal === null) receivedTotal = total;
+          receivedPieces[num] = payload;
+          updateWait();
+          applyReceived();
+        }
+      }
+    } else if (text.indexOf("END;") === 0){
+      applyReceived();
+    }
+  }
+
+  document.getElementById("btnReceive").onclick = function(){
+    receivedTotal = null;
+    receivedPieces = {};
+    document.getElementById("wait").textContent = "Наведите камеру на QR-код";
+    if (scanner) { scanner.clear(); scanner = null; }
+    scanner = new Html5Qrcode("qrReader");
+    scanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: 250 },
+      function(decodedText){ handleQr(decodedText); },
+      function(errorMessage){ /* игнорируем */ }
+    ).catch(function(err){
+      document.getElementById("wait").textContent = "Камера недоступна: " + err;
+    });
   };
 </script>
 </body>
